@@ -7,4 +7,5 @@ export interface Receipt {
   date: string;
   items: string[];
   status: ReviewStatus;
+  image?: string;
 }

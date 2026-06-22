@@ -11,19 +11,27 @@ export function HomeView({ receipts, onNavigate }: HomeViewProps) {
 
   return (
     <div className="h-full flex flex-col relative z-10 w-full animate-in fade-in duration-700">
-      <header className="mt-8 mb-14 text-center">
+      <header className="mt-8 mb-10 text-center">
          <h1 className="font-serif italic text-[3.5rem] text-dusty-gray drop-shadow-sm font-normal tracking-wide leading-none">Receipts...</h1>
          <p className="font-pixel text-[10px] text-silver-dark tracking-[0.4em] mt-4 uppercase">
            you have {unreviewed.length} logs
          </p>
       </header>
 
+      <button
+        onClick={() => onNavigate('scan')}
+        className="w-full py-5 mb-8 font-serif italic text-3xl text-dusty-gray border border-silver/30 rounded-lg hover:border-rose-pink/50 hover:text-rose-pink hover:bg-rose-pink/5 transition-all flex items-center justify-center gap-3 tracking-wider"
+      >
+        <span className="font-pixel text-xs tracking-[0.2em] not-italic">[ SCAN ]</span>
+        영수증 스캔
+      </button>
+
       <div className="flex-1 overflow-y-auto mb-4 px-2 custom-scrollbar pr-4">
         {unreviewed.length > 0 ? (
           <div className="space-y-4">
             {unreviewed.map((receipt) => (
-              <div 
-                key={receipt.id} 
+              <div
+                key={receipt.id}
                 className="flex justify-between items-center pb-3 border-b border-rose-pink/20 group hover:border-rose-pink/60 transition-colors"
               >
                 <div className="flex flex-col gap-1">
@@ -52,7 +60,7 @@ export function HomeView({ receipts, onNavigate }: HomeViewProps) {
 
       <div className="mt-auto pt-6 pb-2">
         {unreviewed.length > 0 && (
-          <button 
+          <button
             onClick={() => onNavigate('review')}
             className="w-full py-4 font-serif italic text-3xl text-rose-pink border border-rose-pink/30 rounded-lg hover:bg-rose-pink/5 transition-colors flex items-center justify-center gap-2 tracking-wider"
           >
