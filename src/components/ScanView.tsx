@@ -15,7 +15,8 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
   const [state, setState] = useState<ScanState>('camera');
   const [error, setError] = useState<string | null>(null);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
-  const [ocrResult, setOcrResult] = useState<{ merchant: string; amount: number; date: string; items: string[] } | null>(null);
+  const [ocrResult, setOcrResult] = useState<{ merchant: string; amount: number; date: string; items: string[]; error?: string } | null>(null);
+  const [ocrError, setOcrError] = useState<string | null>(null);
   const [editMerchant, setEditMerchant] = useState('');
   const [editAmount, setEditAmount] = useState('');
   const [editDate, setEditDate] = useState('');
@@ -105,6 +106,7 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
   const handleConfirm = async () => {
     if (!capturedImage) return;
     setState('processing');
+    setOcrError(null);
 
     const result = await recognizeReceipt(capturedImage);
     setOcrResult(result);
@@ -112,6 +114,7 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
     setEditAmount(result.amount.toString());
     setEditDate(result.date);
     setEditItems(result.items.join(', '));
+    if (result.error) setOcrError(result.error);
     setState('result');
   };
 
@@ -295,6 +298,9 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
         {state === 'result' && ocrResult && (
           <div className="w-full space-y-3 bg-white/80 rounded-xl p-4 border border-pale-pink">
             <p className="font-pixel text-[10px] text-silver-dark tracking-widest text-center mb-2">인식 결과</p>
+            {ocrError && (
+              <p className="font-pixel text-[9px] text-rose-pink bg-rose-pink/10 rounded-lg p-2 text-center break-all">{ocrError}</p>
+            )}
             <div>
               <label className="font-pixel text-[9px] text-silver-dark tracking-widest block mb-1">상호명</label>
               <input

@@ -148,10 +148,10 @@ export function HomeView({ receipts, onNavigate, onUpdate, onDelete }: HomeViewP
       </div>
 
       {selectedReceipt && (
-        <div className="fixed inset-0 z-[100] flex items-end justify-center" onClick={closeModal}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6" onClick={closeModal}>
           <div className="absolute inset-0 bg-black/20 backdrop-blur-sm" />
           <div
-            className="relative w-full max-w-md bg-white/95 backdrop-blur-xl rounded-t-2xl border-t border-x border-pale-pink shadow-xl p-6 pb-10 animate-in slide-in-from-bottom duration-300"
+            className="relative w-full max-w-sm bg-white/95 backdrop-blur-xl rounded-2xl border border-pale-pink shadow-xl p-6"
             onClick={(e) => e.stopPropagation()}
           >
             {modalMode === 'actions' && (

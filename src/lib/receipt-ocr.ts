@@ -1,10 +1,11 @@
 import { GoogleGenAI } from '@google/genai';
 
-interface OcrResult {
+export interface OcrResult {
   merchant: string;
   amount: number;
   date: string;
   items: string[];
+  error?: string;
 }
 
 const FALLBACK: OcrResult = {
@@ -36,7 +37,7 @@ function resizeImage(dataUrl: string, maxWidth = 1600): Promise<string> {
 
 export async function recognizeReceipt(imageDataUrl: string): Promise<OcrResult> {
   const apiKey = getApiKey();
-  if (!apiKey) return FALLBACK;
+  if (!apiKey) return { ...FALLBACK, error: 'API 키가 설정되지 않았습니다' };
 
   try {
     const resized = await resizeImage(imageDataUrl);
@@ -78,9 +79,24 @@ Rules:
       ],
     });
 
-    const text = typeof response.text === 'string' ? response.text : String(response.text ?? '');
+    let text = '';
+    try {
+      text = response.text ?? '';
+    } catch {
+      const candidate = response.candidates?.[0];
+      if (candidate?.content?.parts) {
+        text = candidate.content.parts.map((p: { text?: string }) => p.text ?? '').join('');
+      }
+    }
+
+    if (!text) {
+      return { ...FALLBACK, error: 'API 응답이 비어있습니다. 응답: ' + JSON.stringify(response).slice(0, 200) };
+    }
+
     const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) return FALLBACK;
+    if (!jsonMatch) {
+      return { ...FALLBACK, error: 'JSON 파싱 실패. 원본: ' + text.slice(0, 200) };
+    }
 
     const parsed = JSON.parse(jsonMatch[0]);
     return {
@@ -90,8 +106,9 @@ Rules:
       items: Array.isArray(parsed.items) && parsed.items.length > 0 ? parsed.items : FALLBACK.items,
     };
   } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
     console.error('Receipt OCR error:', e);
-    return FALLBACK;
+    return { ...FALLBACK, error: msg };
   }
 }
 
