@@ -29,6 +29,14 @@ export default function App() {
     setReceipts(prev => prev.map(r => r.id === id ? { ...r, status } : r));
   };
 
+  const updateReceipt = (id: string, data: Partial<Receipt>) => {
+    setReceipts(prev => prev.map(r => r.id === id ? { ...r, ...data } : r));
+  };
+
+  const deleteReceipt = (id: string) => {
+    setReceipts(prev => prev.filter(r => r.id !== id));
+  };
+
   return (
     <div className="relative min-h-screen overflow-hidden flex justify-center text-ink font-sans selection:bg-rose-pink selection:text-white">
       <BackgroundDecoration />
@@ -43,9 +51,11 @@ export default function App() {
 
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-6 relative custom-scrollbar">
           {view === 'home' && (
-            <HomeView 
-              receipts={receipts} 
-              onNavigate={setView} 
+            <HomeView
+              receipts={receipts}
+              onNavigate={setView}
+              onUpdate={updateReceipt}
+              onDelete={deleteReceipt}
             />
           )}
           {view === 'scan' && (
