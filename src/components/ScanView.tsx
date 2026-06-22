@@ -2,18 +2,27 @@ import type { ChangeEvent } from 'react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion } from 'motion/react';
 import type { Receipt } from '../types';
+import { recognizeReceipt, hasApiKey, setApiKey } from '../lib/receipt-ocr';
 
 interface ScanViewProps {
   onCancel: () => void;
   onAdd: (r: Receipt) => void;
 }
 
-type ScanState = 'camera' | 'preview' | 'processing' | 'done';
+type ScanState = 'camera' | 'preview' | 'processing' | 'result' | 'done';
 
 export function ScanView({ onCancel, onAdd }: ScanViewProps) {
   const [state, setState] = useState<ScanState>('camera');
   const [error, setError] = useState<string | null>(null);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [ocrResult, setOcrResult] = useState<{ merchant: string; amount: number; date: string; items: string[] } | null>(null);
+  const [editMerchant, setEditMerchant] = useState('');
+  const [editAmount, setEditAmount] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editItems, setEditItems] = useState('');
+  const [showKeyInput, setShowKeyInput] = useState(false);
+  const [keyInput, setKeyInput] = useState('');
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -23,6 +32,10 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
       streamRef.current.getTracks().forEach(t => t.stop());
       streamRef.current = null;
     }
+  }, []);
+
+  useEffect(() => {
+    if (!hasApiKey()) setShowKeyInput(true);
   }, []);
 
   useEffect(() => {
@@ -73,6 +86,7 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
 
   const handleRetake = async () => {
     setCapturedImage(null);
+    setOcrResult(null);
     setState('camera');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -88,24 +102,34 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
     }
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
+    if (!capturedImage) return;
     setState('processing');
+
+    const result = await recognizeReceipt(capturedImage);
+    setOcrResult(result);
+    setEditMerchant(result.merchant);
+    setEditAmount(result.amount.toString());
+    setEditDate(result.date);
+    setEditItems(result.items.join(', '));
+    setState('result');
+  };
+
+  const handleSave = () => {
+    setState('done');
     setTimeout(() => {
-      setState('done');
-      setTimeout(() => {
-        const id = crypto.randomUUID?.() ?? Math.random().toString();
-        const receipt: Receipt = {
-          id,
-          merchant: '스캔한 영수증',
-          amount: 0,
-          date: new Date().toISOString().split('T')[0],
-          items: ['스캔 항목'],
-          status: 'unreviewed',
-          image: capturedImage ?? undefined,
-        };
-        onAdd(receipt);
-      }, 600);
-    }, 1200);
+      const id = crypto.randomUUID?.() ?? Math.random().toString();
+      const receipt: Receipt = {
+        id,
+        merchant: editMerchant.trim() || '스캔한 영수증',
+        amount: parseInt(editAmount) || 0,
+        date: editDate || new Date().toISOString().split('T')[0],
+        items: editItems.split(',').map(s => s.trim()).filter(Boolean),
+        status: 'unreviewed',
+        image: capturedImage ?? undefined,
+      };
+      onAdd(receipt);
+    }, 600);
   };
 
   const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -121,6 +145,13 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
     reader.readAsDataURL(file);
   };
 
+  const handleSaveKey = () => {
+    if (keyInput.trim()) {
+      setApiKey(keyInput.trim());
+      setShowKeyInput(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 bg-soft-bg/80 backdrop-blur-md z-50 flex flex-col items-center justify-between font-sans p-6 touch-none">
       <div className="w-full flex justify-between items-center mt-6">
@@ -132,6 +163,39 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
         </span>
         <div className="w-10"></div>
       </div>
+
+      {showKeyInput && (
+        <div className="absolute inset-0 z-[60] bg-black/30 backdrop-blur-sm flex items-center justify-center p-6">
+          <div className="bg-white/95 rounded-2xl p-6 w-full max-w-sm border border-pale-pink shadow-xl">
+            <p className="font-pixel text-xs text-silver-dark tracking-widest text-center mb-2">API KEY 설정</p>
+            <p className="font-hand text-xl text-dusty-gray text-center mb-4">영수증 인식을 위해<br/>Gemini API 키가 필요합니다</p>
+            <input
+              type="password"
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)}
+              placeholder="Gemini API Key"
+              className="w-full px-4 py-3 rounded-lg border border-silver/30 bg-white/60 font-pixel text-sm text-ink focus:outline-none focus:border-rose-pink/60 transition-colors mb-4"
+            />
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowKeyInput(false)}
+                className="flex-1 py-3 font-hand text-xl text-silver-dark"
+              >
+                나중에
+              </button>
+              <button
+                onClick={handleSaveKey}
+                className="flex-1 py-3 font-pixel text-xs text-white tracking-widest bg-rose-pink rounded-lg hover:bg-rose-pink/80 transition-all"
+              >
+                저장
+              </button>
+            </div>
+            <p className="font-pixel text-[9px] text-silver text-center mt-3 leading-relaxed">
+              키 없이도 촬영은 가능하지만<br/>자동 인식은 작동하지 않습니다
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="relative w-full aspect-[3/4] max-w-[320px] border border-silver/40 rounded-sm overflow-hidden bg-black/5 backdrop-blur-xl">
         <div className="absolute top-5 left-5 w-4 h-4 border-t border-l border-dusty-gray/50 z-20"></div>
@@ -159,26 +223,19 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
             muted
             className="absolute inset-0 w-full h-full object-cover"
           />
-        ) : state === 'preview' && capturedImage ? (
+        ) : (state === 'preview' || state === 'result') && capturedImage ? (
           <img src={capturedImage} alt="촬영된 영수증" className="absolute inset-0 w-full h-full object-cover" />
         ) : state === 'processing' ? (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-center"
-            >
-              <p className="font-serif italic text-3xl text-rose-pink mb-3 animate-pulse">Processing...</p>
-              <p className="font-pixel text-[10px] text-silver-dark tracking-widest">analyzing receipt</p>
+          <div className="absolute inset-0 flex items-center justify-center bg-white/40">
+            {capturedImage && <img src={capturedImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-30" />}
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center relative z-10">
+              <p className="font-serif italic text-3xl text-rose-pink mb-3 animate-pulse">분석 중...</p>
+              <p className="font-pixel text-[10px] text-silver-dark tracking-widest">영수증을 읽고 있습니다</p>
             </motion.div>
           </div>
         ) : state === 'done' ? (
           <div className="absolute inset-0 flex items-center justify-center">
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              className="text-center"
-            >
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center">
               <p className="font-serif italic text-4xl text-rose-pink mb-3">Captured</p>
               <p className="font-pixel text-[10px] text-silver-dark tracking-widest">log saved successfully.</p>
             </motion.div>
@@ -197,7 +254,7 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
 
       <canvas ref={canvasRef} className="hidden" />
 
-      <div className="mb-12 flex flex-col items-center gap-5">
+      <div className="mb-8 flex flex-col items-center gap-5 w-full max-w-[320px]">
         {state === 'camera' && !error && (
           <>
             <button
@@ -230,14 +287,72 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
               onClick={handleConfirm}
               className="font-pixel text-xs text-white tracking-widest bg-rose-pink rounded-full px-6 py-3 hover:bg-rose-pink/80 transition-all"
             >
-              저장하기
+              인식하기
             </button>
+          </div>
+        )}
+
+        {state === 'result' && ocrResult && (
+          <div className="w-full space-y-3 bg-white/80 rounded-xl p-4 border border-pale-pink">
+            <p className="font-pixel text-[10px] text-silver-dark tracking-widest text-center mb-2">인식 결과</p>
+            <div>
+              <label className="font-pixel text-[9px] text-silver-dark tracking-widest block mb-1">상호명</label>
+              <input
+                type="text"
+                value={editMerchant}
+                onChange={(e) => setEditMerchant(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-silver/30 bg-white/60 font-pixel text-base text-ink focus:outline-none focus:border-rose-pink/60"
+              />
+            </div>
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <label className="font-pixel text-[9px] text-silver-dark tracking-widest block mb-1">금액</label>
+                <input
+                  type="number"
+                  value={editAmount}
+                  onChange={(e) => setEditAmount(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-silver/30 bg-white/60 font-pixel text-base text-ink focus:outline-none focus:border-rose-pink/60"
+                />
+              </div>
+              <div className="flex-1">
+                <label className="font-pixel text-[9px] text-silver-dark tracking-widest block mb-1">날짜</label>
+                <input
+                  type="date"
+                  value={editDate}
+                  onChange={(e) => setEditDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-silver/30 bg-white/60 font-pixel text-base text-ink focus:outline-none focus:border-rose-pink/60"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="font-pixel text-[9px] text-silver-dark tracking-widest block mb-1">항목</label>
+              <input
+                type="text"
+                value={editItems}
+                onChange={(e) => setEditItems(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-silver/30 bg-white/60 font-pixel text-base text-ink focus:outline-none focus:border-rose-pink/60"
+              />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <button
+                onClick={handleRetake}
+                className="flex-1 py-3 font-hand text-xl text-silver-dark hover:text-dusty-gray transition-colors"
+              >
+                다시 찍기
+              </button>
+              <button
+                onClick={handleSave}
+                className="flex-1 py-3 font-pixel text-xs text-white tracking-widest bg-rose-pink rounded-lg hover:bg-rose-pink/80 transition-all"
+              >
+                저장
+              </button>
+            </div>
           </div>
         )}
 
         {state === 'processing' && (
           <p className="font-pixel text-[10px] text-silver-dark uppercase tracking-[0.2em]">
-            processing . . .
+            analyzing . . .
           </p>
         )}
 

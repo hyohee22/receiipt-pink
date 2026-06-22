@@ -97,7 +97,6 @@ export function HomeView({ receipts, onNavigate, onUpdate, onDelete }: HomeViewP
         className="w-full py-5 mb-8 font-serif italic text-3xl text-dusty-gray border border-silver/30 rounded-lg hover:border-rose-pink/50 hover:text-rose-pink hover:bg-rose-pink/5 transition-all flex items-center justify-center gap-3 tracking-wider"
       >
         <span className="font-pixel text-xs tracking-[0.2em] not-italic">[ SCAN ]</span>
-        영수증 스캔
       </button>
 
       <div className="flex-1 overflow-y-auto mb-4 px-2 custom-scrollbar pr-4">
