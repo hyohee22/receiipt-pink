@@ -14,14 +14,36 @@ const FALLBACK: OcrResult = {
   items: ['스캔 항목'],
 };
 
+function resizeImage(dataUrl: string, maxWidth = 1600): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      if (img.width <= maxWidth) {
+        resolve(dataUrl);
+        return;
+      }
+      const scale = maxWidth / img.width;
+      const canvas = document.createElement('canvas');
+      canvas.width = maxWidth;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.92));
+    };
+    img.src = dataUrl;
+  });
+}
+
 export async function recognizeReceipt(imageDataUrl: string): Promise<OcrResult> {
   const apiKey = getApiKey();
   if (!apiKey) return FALLBACK;
 
   try {
+    const resized = await resizeImage(imageDataUrl);
     const ai = new GoogleGenAI({ apiKey });
-    const base64 = imageDataUrl.split(',')[1];
-    const mimeType = imageDataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
+    const base64 = resized.split(',')[1];
+    const mimeType = resized.split(';')[0].split(':')[1] || 'image/jpeg';
+    const today = new Date().toISOString().split('T')[0];
 
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
@@ -47,16 +69,16 @@ Respond with ONLY this JSON, no other text:
 Rules:
 - merchant: The store/business name exactly as printed. Korean name preferred if available.
 - amount: Final total as a plain number. No commas, no currency symbol. If multiple totals exist, use the final payment amount.
-- date: Format as YYYY-MM-DD. If only partial date, fill in reasonable values. If no date found, use "${new Date().toISOString().split('T')[0]}".
+- date: Format as YYYY-MM-DD. If only partial date, fill in reasonable values. If no date found, use "${today}".
 - items: Array of purchased item names. Exclude quantities and prices from item names.
-- If the image is not a receipt or is unreadable, return: {"merchant":"인식 불가","amount":0,"date":"${new Date().toISOString().split('T')[0]}","items":[]}`,
+- If the image is not a receipt or is unreadable, return: {"merchant":"인식 불가","amount":0,"date":"${today}","items":[]}`,
             },
           ],
         },
       ],
     });
 
-    const text = response.text?.() ?? '';
+    const text = typeof response.text === 'string' ? response.text : String(response.text ?? '');
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) return FALLBACK;
 
@@ -67,7 +89,8 @@ Rules:
       date: parsed.date || FALLBACK.date,
       items: Array.isArray(parsed.items) && parsed.items.length > 0 ? parsed.items : FALLBACK.items,
     };
-  } catch {
+  } catch (e) {
+    console.error('Receipt OCR error:', e);
     return FALLBACK;
   }
 }
