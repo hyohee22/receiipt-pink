@@ -24,7 +24,7 @@ export async function recognizeReceipt(imageDataUrl: string): Promise<OcrResult>
     const mimeType = imageDataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.0-flash',
+      model: 'gemini-2.5-flash',
       contents: [
         {
           role: 'user',
@@ -33,18 +33,23 @@ export async function recognizeReceipt(imageDataUrl: string): Promise<OcrResult>
               inlineData: { mimeType, data: base64 },
             },
             {
-              text: `이 영수증 이미지를 분석해서 아래 JSON 형식으로만 응답해주세요. 다른 텍스트 없이 JSON만 반환하세요.
-{
-  "merchant": "상호명",
-  "amount": 총금액(숫자만),
-  "date": "YYYY-MM-DD",
-  "items": ["항목1", "항목2"]
-}
-- merchant: 가게/업체 이름
-- amount: 총 결제 금액 (숫자만, 단위 제외)
-- date: 결제 날짜 (읽을 수 없으면 오늘 날짜)
-- items: 구매한 항목 목록
-영수증이 아니거나 읽을 수 없으면 merchant를 "인식 불가"로 설정하세요.`,
+              text: `You are a receipt OCR system. Carefully read ALL text in this receipt image.
+
+Step 1: Read every line of text visible in the image.
+Step 2: Identify the store/merchant name (usually at the top, in large text).
+Step 3: Find the total payment amount (look for keywords: 합계, 총액, 결제금액, 총합계, Total, 받을금액, 청구금액, 카드승인금액 — pick the final/largest total).
+Step 4: Find the date (look for keywords: 날짜, 일시, date, or date-like patterns like 2024-01-15 or 2024.01.15 or 24/01/15).
+Step 5: List purchased items (product names, menu items).
+
+Respond with ONLY this JSON, no other text:
+{"merchant":"store name","amount":number,"date":"YYYY-MM-DD","items":["item1","item2"]}
+
+Rules:
+- merchant: The store/business name exactly as printed. Korean name preferred if available.
+- amount: Final total as a plain number. No commas, no currency symbol. If multiple totals exist, use the final payment amount.
+- date: Format as YYYY-MM-DD. If only partial date, fill in reasonable values. If no date found, use "${new Date().toISOString().split('T')[0]}".
+- items: Array of purchased item names. Exclude quantities and prices from item names.
+- If the image is not a receipt or is unreadable, return: {"merchant":"인식 불가","amount":0,"date":"${new Date().toISOString().split('T')[0]}","items":[]}`,
             },
           ],
         },
@@ -58,9 +63,9 @@ export async function recognizeReceipt(imageDataUrl: string): Promise<OcrResult>
     const parsed = JSON.parse(jsonMatch[0]);
     return {
       merchant: parsed.merchant || FALLBACK.merchant,
-      amount: typeof parsed.amount === 'number' ? parsed.amount : parseInt(parsed.amount) || 0,
+      amount: typeof parsed.amount === 'number' ? parsed.amount : parseInt(String(parsed.amount).replace(/[^0-9]/g, '')) || 0,
       date: parsed.date || FALLBACK.date,
-      items: Array.isArray(parsed.items) ? parsed.items : FALLBACK.items,
+      items: Array.isArray(parsed.items) && parsed.items.length > 0 ? parsed.items : FALLBACK.items,
     };
   } catch {
     return FALLBACK;

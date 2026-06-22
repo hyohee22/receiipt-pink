@@ -78,7 +78,7 @@ export function ScanView({ onCancel, onAdd }: ScanViewProps) {
     if (!ctx) return;
 
     ctx.drawImage(video, 0, 0);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    const dataUrl = canvas.toDataURL('image/png');
     setCapturedImage(dataUrl);
     stopCamera();
     setState('preview');
