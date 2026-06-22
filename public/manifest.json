@@ -1,0 +1,28 @@
+{
+  "name": "영수증 핑크 - REC_LOG",
+  "short_name": "REC_LOG",
+  "description": "귀여운 영수증 관리 앱",
+  "start_url": "/receiipt-pink/",
+  "display": "standalone",
+  "background_color": "#fffcfd",
+  "theme_color": "#e8b0c8",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/receiipt-pink/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/receiipt-pink/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/receiipt-pink/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
