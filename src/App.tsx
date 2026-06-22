@@ -44,9 +44,8 @@ export default function App() {
       <div className="relative w-full max-w-md bg-white/40 backdrop-blur-[2px] min-h-screen flex flex-col z-10 border-x border-white/60">
         
         {/* Minimalist Top Bar */}
-        <div className="h-14 flex items-center justify-between px-6 pt-4">
+        <div className="h-14 flex items-center px-6 pt-4">
           <span className="font-pixel text-[10px] text-silver-dark tracking-[0.2em]">* REC_LOG *</span>
-          <span className="font-serif italic text-silver-dark text-sm">Menu.</span>
         </div>
 
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-6 relative custom-scrollbar">
@@ -81,7 +80,7 @@ export default function App() {
         </main>
         
         {(view === 'home' || view === 'dashboard') && (
-          <nav className="pb-10 pt-4 px-10 flex justify-between items-center z-50">
+          <nav className="sticky bottom-0 pb-10 pt-4 px-10 flex justify-between items-center z-50 bg-white/60 backdrop-blur-md border-t border-white/40">
             <button 
               onClick={() => setView('home')}
               className={`font-serif italic text-2xl transition-colors duration-300 ${view === 'home' ? 'text-dusty-gray' : 'text-silver hover:text-rose-pink'}`}
